@@ -12,7 +12,7 @@ export class AuthController {
 
   @Post('login') login(@Body() dto: LoginDto, @Res({ passthrough: true }) response: Response) { return this.auth.login(dto.tenantSlug, dto.email, dto.password, response); }
   @Post('refresh') refresh(@Req() request: Request, @Res({ passthrough: true }) response: Response) { return this.auth.refresh(request.cookies?.travel_os_refresh, response); }
-  @Post('forgot-password') forgot(@Body() dto: ForgotPasswordDto) { return this.auth.forgotPassword(dto.email); }
+  @Post('forgot-password') forgot(@Body() dto: ForgotPasswordDto) { return this.auth.forgotPassword(dto.tenantSlug, dto.email); }
   @Post('reset-password') reset(@Body() dto: ResetPasswordDto) { return this.auth.resetPassword(dto.token, dto.password); }
 
   @UseGuards(AuthGuard, CsrfGuard)

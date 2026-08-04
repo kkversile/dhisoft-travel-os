@@ -111,29 +111,52 @@ export class AuthService {
     return { success: true };
   }
 
-  async forgotPassword(email: string) {
-    const user = await this.db.user.findFirst({ where: { email: email.trim().toLowerCase(), status: UserStatus.ACTIVE } });
-    if (!user) return { message: 'If the account exists, a reset link will be sent.' };
-    const token = await this.jwt.signAsync({ sub: user.id, typ: 'password-reset' }, {
-      secret: this.config.getOrThrow<string>('PASSWORD_RESET_SECRET'),
-      expiresIn: '1h',
+  async forgotPassword(tenantSlug: string, email: string) {
+    const normalizedTenantSlug = tenantSlug.trim().toLowerCase();
+    const normalizedEmail = email.trim().toLowerCase();
+    const tenant = await this.db.tenant.findFirst({
+      where: { slug: normalizedTenantSlug, status: 'ACTIVE' },
     });
+    const user = tenant ? await this.db.user.findUnique({
+      where: { tenantId_email: { tenantId: tenant.id, email: normalizedEmail } },
+    }) : null;
+    if (!user || user.status !== UserStatus.ACTIVE) {
+      return { message: 'If the account exists, a reset link will be sent.' };
+    }
+    const token = await this.jwt.signAsync(
+      { sub: user.id, tid: user.tenantId, typ: 'password-reset' },
+      {
+        secret: this.config.getOrThrow<string>('PASSWORD_RESET_SECRET'),
+        expiresIn: '1h',
+      },
+    );
     // A mail adapter can consume this event. It is returned only in local development for testability.
     return { message: 'If the account exists, a reset link will be sent.', ...(this.config.get('NODE_ENV') === 'development' ? { developmentResetToken: token } : {}) };
   }
 
   async resetPassword(token: string, password: string) {
-    let payload: { sub: string; typ: string };
+    let payload: { sub: string; tid: string; typ: string };
     try {
       payload = await this.jwt.verifyAsync(token, { secret: this.config.getOrThrow<string>('PASSWORD_RESET_SECRET') });
     } catch {
       throw new UnauthorizedException('Reset token is invalid or expired');
     }
-    if (payload.typ !== 'password-reset') throw new UnauthorizedException('Reset token is invalid');
+    if (payload.typ !== 'password-reset' || !payload.sub || !payload.tid) {
+      throw new UnauthorizedException('Reset token is invalid');
+    }
+    const user = await this.db.user.findFirst({
+      where: {
+        id: payload.sub,
+        tenantId: payload.tid,
+        status: UserStatus.ACTIVE,
+        tenant: { status: 'ACTIVE' },
+      },
+    });
+    if (!user) throw new UnauthorizedException('Reset token is invalid');
     const passwordHash = await argon2.hash(password);
     await this.db.$transaction([
-      this.db.user.update({ where: { id: payload.sub }, data: { passwordHash, tokenVersion: { increment: 1 } } }),
-      this.db.session.updateMany({ where: { userId: payload.sub, revokedAt: null }, data: { revokedAt: new Date() } }),
+      this.db.user.update({ where: { id: user.id }, data: { passwordHash, tokenVersion: { increment: 1 } } }),
+      this.db.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } }),
     ]);
     return { success: true };
   }
