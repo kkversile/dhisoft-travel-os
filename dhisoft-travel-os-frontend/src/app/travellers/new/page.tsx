@@ -1,2 +1,2 @@
-import { TravellerEditor } from '@/components/core-pages';
-export default TravellerEditor;
+import { TravellerEditor } from '@/components/travellers-page';
+export default function Page() { return <TravellerEditor />; }

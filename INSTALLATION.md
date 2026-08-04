@@ -16,6 +16,8 @@ The setup script creates the local development role/database from `scripts/postg
 
 All local seed accounts use `Admin@12345`:
 
+Use the tenant slug `demo-travels` when signing in as a demo tenant user, or `second-travels` for the second seeded tenant.
+
 - `platform.admin@dhisoft.local`
 - `owner@demo-travels.local`
 - `sales@demo-travels.local`

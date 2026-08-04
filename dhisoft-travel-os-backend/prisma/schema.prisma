@@ -120,14 +120,14 @@ enum TaskStatus {
 }
 
 model Tenant {
-  id              String       @id @default(uuid()) @db.Uuid
+  id              String           @id @default(uuid()) @db.Uuid
   name            String
-  slug            String       @unique
-  status          TenantStatus @default(ACTIVE)
-  defaultCurrency String       @default("INR")
-  timezone        String       @default("Asia/Kolkata")
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
+  slug            String           @unique
+  status          TenantStatus     @default(ACTIVE)
+  defaultCurrency String           @default("INR")
+  timezone        String           @default("Asia/Kolkata")
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
   branches        Branch[]
   roles           Role[]
   users           User[]
@@ -138,6 +138,7 @@ model Tenant {
   bookings        Booking[]
   suppliers       Supplier[]
   auditLogs       AuditLog[]
+  numberSequences NumberSequence[]
 }
 
 model Branch {
@@ -202,6 +203,20 @@ model Session {
 
   @@index([userId, familyId])
   @@index([expiresAt])
+}
+
+model NumberSequence {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  prefix    String
+  year      Int
+  value     Int      @default(0)
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, prefix, year])
+  @@index([tenantId, year])
 }
 
 model Customer {

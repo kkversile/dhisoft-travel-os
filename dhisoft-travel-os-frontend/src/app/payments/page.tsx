@@ -1,2 +1,2 @@
-import { PaymentsPage } from '@/components/core-pages';
+import { PaymentsPage } from '@/components/payments-page';
 export default PaymentsPage;

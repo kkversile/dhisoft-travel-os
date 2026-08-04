@@ -1,2 +1,2 @@
-import { EnquiryEditor } from '@/components/core-pages';
-export default EnquiryEditor;
+import { EnquiryEditor } from '@/components/enquiries-page';
+export default function Page() { return <EnquiryEditor />; }

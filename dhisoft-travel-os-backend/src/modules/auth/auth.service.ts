@@ -27,23 +27,28 @@ export class AuthService {
     private readonly audit: AuditService,
   ) {}
 
-  async login(email: string, password: string, response: Response) {
+  async login(tenantSlug: string, email: string, password: string, response: Response) {
+    const normalizedTenantSlug = tenantSlug.trim().toLowerCase();
     const normalizedEmail = email.trim().toLowerCase();
+    const loginKey = `${normalizedTenantSlug}:${normalizedEmail}`;
     const now = Date.now();
-    const attempt = this.failedLogins.get(normalizedEmail);
+    const attempt = this.failedLogins.get(loginKey);
     if (attempt && attempt.blockedUntil > now) throw new UnauthorizedException('Too many login attempts');
 
-    const user = await this.db.user.findFirst({
-      where: { email: normalizedEmail, status: UserStatus.ACTIVE },
-      include: { role: true, branch: true, tenant: true },
+    const tenant = await this.db.tenant.findFirst({
+      where: { slug: normalizedTenantSlug, status: 'ACTIVE' },
     });
+    const user = tenant ? await this.db.user.findUnique({
+      where: { tenantId_email: { tenantId: tenant.id, email: normalizedEmail } },
+      include: { role: true, branch: true, tenant: true },
+    }) : null;
     if (!user || !(await argon2.verify(user.passwordHash, password))) {
       const next = { count: (attempt?.count ?? 0) + 1, blockedUntil: 0 };
       if (next.count >= 5) next.blockedUntil = now + 15 * 60 * 1000;
-      this.failedLogins.set(normalizedEmail, next);
+      this.failedLogins.set(loginKey, next);
       throw new UnauthorizedException('Invalid credentials');
     }
-    this.failedLogins.delete(normalizedEmail);
+    this.failedLogins.delete(loginKey);
     const tokens = await this.issueSession(user);
     this.setCookies(response, tokens.accessToken, tokens.refreshToken);
     await this.audit.record({

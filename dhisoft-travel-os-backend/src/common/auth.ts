@@ -78,6 +78,16 @@ export class AuthGuard implements CanActivate {
       throw new UnauthorizedException('Account is not active');
     }
 
+    const session = await this.db.session.findFirst({
+      where: {
+        id: payload.sid,
+        userId: payload.sub,
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+    });
+    if (!session) throw new UnauthorizedException('Session is no longer active');
+
     request.auth = {
       userId: user.id,
       tenantId: user.tenantId,

@@ -1,2 +1,2 @@
-import { TravellersPage } from '@/components/core-pages';
+import { TravellersPage } from '@/components/travellers-page';
 export default TravellersPage;

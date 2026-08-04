@@ -1,2 +1,2 @@
-import { EnquiriesPage } from '@/components/core-pages';
+import { EnquiriesPage } from '@/components/enquiries-page';
 export default EnquiriesPage;
