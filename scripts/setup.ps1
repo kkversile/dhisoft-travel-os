@@ -1,0 +1,1 @@
+Copy-Item dhisoft-travel-os-backend/.env.example dhisoft-travel-os-backend/.env; Copy-Item dhisoft-travel-os-frontend/.env.example dhisoft-travel-os-frontend/.env.local; npm install; npm run install:all; npm run db:setup

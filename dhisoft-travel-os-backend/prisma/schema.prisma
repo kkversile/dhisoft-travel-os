@@ -1,0 +1,524 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+  ARCHIVED
+}
+
+enum UserStatus {
+  INVITED
+  ACTIVE
+  LOCKED
+  DISABLED
+}
+
+enum EnquiryStatus {
+  NEW
+  ASSIGNED
+  CONTACTED
+  QUALIFIED
+  REQUIREMENTS_PENDING
+  ITINERARY_IN_PROGRESS
+  QUOTATION_PENDING
+  QUOTATION_SENT
+  FOLLOW_UP
+  NEGOTIATION
+  WON
+  LOST
+  ON_HOLD
+  CANCELLED
+}
+
+enum ItineraryStatus {
+  DRAFT
+  BUILDING
+  COSTING_PENDING
+  COSTED
+  INTERNAL_REVIEW
+  READY_FOR_QUOTATION
+  QUOTED
+  ACCEPTED
+  CONVERTED_TO_BOOKING
+  LOCKED
+  CANCELLED
+  ARCHIVED
+}
+
+enum QuotationStatus {
+  DRAFT
+  COSTING_PENDING
+  INTERNAL_REVIEW
+  APPROVAL_REQUIRED
+  APPROVED
+  SENT
+  VIEWED
+  NEGOTIATION
+  REVISED
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  CONVERTED
+  CANCELLED
+}
+
+enum BookingStatus {
+  DRAFT
+  AWAITING_ADVANCE
+  PARTIALLY_PAID
+  READY_FOR_CONFIRMATION
+  CONFIRMATION_IN_PROGRESS
+  PARTIALLY_CONFIRMED
+  CONFIRMED
+  DOCUMENTS_PENDING
+  READY_FOR_TRAVEL
+  IN_PROGRESS
+  COMPLETED
+  AMENDMENT_REQUESTED
+  CANCELLATION_REQUESTED
+  PARTIALLY_CANCELLED
+  CANCELLED
+}
+
+enum ServiceType {
+  HOTEL
+  VEHICLE
+  ACTIVITY
+  GUIDE
+  TRANSFER
+  MEAL
+  FLIGHT
+  TRAIN
+  CUSTOM
+}
+
+enum PaymentStatus {
+  CREATED
+  PENDING
+  VERIFIED
+  REJECTED
+  FAILED
+  REFUNDED
+}
+
+enum TaskStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING
+  BLOCKED
+  COMPLETED
+  CANCELLED
+  OVERDUE
+}
+
+model Tenant {
+  id              String       @id @default(uuid()) @db.Uuid
+  name            String
+  slug            String       @unique
+  status          TenantStatus @default(ACTIVE)
+  defaultCurrency String       @default("INR")
+  timezone        String       @default("Asia/Kolkata")
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  branches        Branch[]
+  roles           Role[]
+  users           User[]
+  customers       Customer[]
+  enquiries       Enquiry[]
+  itineraries     Itinerary[]
+  quotations      Quotation[]
+  bookings        Booking[]
+  suppliers       Supplier[]
+  auditLogs       AuditLog[]
+}
+
+model Branch {
+  id          String      @id @default(uuid()) @db.Uuid
+  tenantId    String      @db.Uuid
+  name        String
+  code        String
+  createdAt   DateTime    @default(now())
+  tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  users       User[]
+  enquiries   Enquiry[]
+  itineraries Itinerary[]
+  bookings    Booking[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId])
+}
+
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String?  @db.Uuid
+  name        String
+  permissions String[]
+  tenant      Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  users       User[]
+
+  @@unique([tenantId, name])
+}
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  tenantId     String     @db.Uuid
+  branchId     String?    @db.Uuid
+  roleId       String     @db.Uuid
+  email        String
+  passwordHash String
+  firstName    String
+  lastName     String
+  status       UserStatus @default(ACTIVE)
+  tokenVersion Int        @default(0)
+  tenant       Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch       Branch?    @relation(fields: [branchId], references: [id])
+  role         Role       @relation(fields: [roleId], references: [id])
+  sessions     Session[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@unique([tenantId, email])
+  @@index([tenantId, branchId])
+}
+
+model Session {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @db.Uuid
+  refreshTokenHash String
+  familyId         String    @db.Uuid
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  lastUsedAt       DateTime?
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt        DateTime  @default(now())
+
+  @@index([userId, familyId])
+  @@index([expiresAt])
+}
+
+model Customer {
+  id             String      @id @default(uuid()) @db.Uuid
+  tenantId       String      @db.Uuid
+  code           String
+  name           String
+  email          String?
+  phone          String?
+  whatsapp       String?
+  billingAddress Json?
+  preferences    Json?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  deletedAt      DateTime?
+  tenant         Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  travellers     Traveller[]
+  enquiries      Enquiry[]
+  itineraries    Itinerary[]
+  bookings       Booking[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId, name])
+}
+
+model Traveller {
+  id                String    @id @default(uuid()) @db.Uuid
+  tenantId          String    @db.Uuid
+  customerId        String    @db.Uuid
+  firstName         String
+  lastName          String
+  travellerType     String
+  dateOfBirth       DateTime?
+  childAge          Int?
+  gender            String?
+  passportNumber    String?
+  dietaryPreference String?
+  accessibilityNote String?
+  emergencyContact  Json?
+  customer          Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, customerId])
+}
+
+model Enquiry {
+  id                   String        @id @default(uuid()) @db.Uuid
+  tenantId             String        @db.Uuid
+  branchId             String        @db.Uuid
+  customerId           String        @db.Uuid
+  number               String
+  source               String?
+  priority             String        @default("NORMAL")
+  travelStartDate      DateTime?
+  travelEndDate        DateTime?
+  adults               Int           @default(1)
+  children             Int           @default(0)
+  infants              Int           @default(0)
+  destinationInterests String[]
+  budget               Decimal?      @db.Decimal(18, 2)
+  currency             String        @default("INR")
+  requirements         Json?
+  nextFollowUpAt       DateTime?
+  status               EnquiryStatus @default(NEW)
+  assignedUserId       String?       @db.Uuid
+  version              Int           @default(1)
+  tenant               Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch               Branch        @relation(fields: [branchId], references: [id])
+  customer             Customer      @relation(fields: [customerId], references: [id])
+  itineraries          Itinerary[]
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  @@unique([tenantId, number])
+  @@index([tenantId, status, branchId])
+}
+
+model Itinerary {
+  id             String              @id @default(uuid()) @db.Uuid
+  tenantId       String              @db.Uuid
+  branchId       String              @db.Uuid
+  enquiryId      String?             @db.Uuid
+  customerId     String              @db.Uuid
+  number         String
+  title          String
+  startDate      DateTime
+  endDate        DateTime
+  currency       String              @default("INR")
+  status         ItineraryStatus     @default(DRAFT)
+  currentVersion Int                 @default(1)
+  lockState      Boolean             @default(false)
+  version        Int                 @default(1)
+  tenant         Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch         Branch              @relation(fields: [branchId], references: [id])
+  enquiry        Enquiry?            @relation(fields: [enquiryId], references: [id])
+  customer       Customer            @relation(fields: [customerId], references: [id])
+  days           ItineraryDay[]
+  services       ItineraryService[]
+  snapshots      ItinerarySnapshot[]
+  quotations     Quotation[]
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  @@unique([tenantId, number])
+  @@index([tenantId, status, branchId])
+}
+
+model ItineraryDay {
+  id            String         @id @default(uuid()) @db.Uuid
+  tenantId      String         @db.Uuid
+  itineraryId   String         @db.Uuid
+  dayNumber     Int
+  date          DateTime
+  title         String
+  startCity     String
+  endCity       String
+  overnightCity String?
+  notes         String?
+  itinerary     Itinerary      @relation(fields: [itineraryId], references: [id], onDelete: Cascade)
+  timeline      TimelineItem[]
+
+  @@unique([itineraryId, dayNumber])
+  @@index([tenantId, itineraryId])
+}
+
+model TimelineItem {
+  id          String       @id @default(uuid()) @db.Uuid
+  tenantId    String       @db.Uuid
+  dayId       String       @db.Uuid
+  type        String
+  title       String
+  sequenceKey String
+  startAt     DateTime?
+  endAt       DateTime?
+  location    String?
+  metadata    Json?
+  day         ItineraryDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
+
+  @@unique([dayId, sequenceKey])
+  @@index([tenantId, dayId])
+}
+
+model Supplier {
+  id           String             @id @default(uuid()) @db.Uuid
+  tenantId     String             @db.Uuid
+  code         String
+  name         String
+  serviceTypes ServiceType[]
+  taxNumber    String?
+  email        String?
+  phone        String?
+  preferred    Boolean            @default(false)
+  blacklisted  Boolean            @default(false)
+  tenant       Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  services     ItineraryService[]
+
+  @@unique([tenantId, code])
+}
+
+model ItineraryService {
+  id                     String      @id @default(uuid()) @db.Uuid
+  tenantId               String      @db.Uuid
+  itineraryId            String      @db.Uuid
+  supplierId             String?     @db.Uuid
+  serviceType            ServiceType
+  canonicalKey           String
+  serviceDate            DateTime
+  description            String
+  quantity               Decimal     @db.Decimal(18, 4)
+  unitCost               Decimal     @db.Decimal(18, 2)
+  supplierTax            Decimal     @default(0) @db.Decimal(18, 2)
+  landedCost             Decimal     @default(0) @db.Decimal(18, 2)
+  markupType             String      @default("FIXED")
+  markupValue            Decimal     @default(0) @db.Decimal(18, 2)
+  markupAmount           Decimal     @default(0) @db.Decimal(18, 2)
+  discount               Decimal     @default(0) @db.Decimal(18, 2)
+  customerTax            Decimal     @default(0) @db.Decimal(18, 2)
+  sellingPrice           Decimal     @db.Decimal(18, 2)
+  profit                 Decimal     @default(0) @db.Decimal(18, 2)
+  margin                 Decimal     @default(0) @db.Decimal(8, 4)
+  status                 String      @default("DRAFT")
+  rateSnapshot           Json?
+  policySnapshot         Json?
+  calculationExplanation Json?
+  itinerary              Itinerary   @relation(fields: [itineraryId], references: [id], onDelete: Cascade)
+  supplier               Supplier?   @relation(fields: [supplierId], references: [id])
+
+  @@unique([itineraryId, canonicalKey])
+  @@index([tenantId, itineraryId, serviceType])
+}
+
+model ItinerarySnapshot {
+  id          String    @id @default(uuid()) @db.Uuid
+  tenantId    String    @db.Uuid
+  itineraryId String    @db.Uuid
+  version     Int
+  data        Json
+  checksum    String
+  createdById String    @db.Uuid
+  itinerary   Itinerary @relation(fields: [itineraryId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+
+  @@unique([itineraryId, version])
+}
+
+model Quotation {
+  id            String          @id @default(uuid()) @db.Uuid
+  tenantId      String          @db.Uuid
+  itineraryId   String          @db.Uuid
+  number        String
+  revision      Int             @default(1)
+  status        QuotationStatus @default(DRAFT)
+  subtotal      Decimal         @db.Decimal(18, 2)
+  tax           Decimal         @db.Decimal(18, 2)
+  total         Decimal         @db.Decimal(18, 2)
+  validUntil    DateTime
+  publicToken   String          @unique
+  acceptanceKey String?         @unique
+  acceptedAt    DateTime?
+  tenant        Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  itinerary     Itinerary       @relation(fields: [itineraryId], references: [id])
+  bookings      Booking[]
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@unique([tenantId, number, revision])
+}
+
+model Booking {
+  id          String          @id @default(uuid()) @db.Uuid
+  tenantId    String          @db.Uuid
+  branchId    String          @db.Uuid
+  customerId  String          @db.Uuid
+  quotationId String          @unique @db.Uuid
+  number      String
+  status      BookingStatus   @default(DRAFT)
+  total       Decimal         @db.Decimal(18, 2)
+  paid        Decimal         @default(0) @db.Decimal(18, 2)
+  outstanding Decimal         @db.Decimal(18, 2)
+  version     Int             @default(1)
+  tenant      Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch      Branch          @relation(fields: [branchId], references: [id])
+  customer    Customer        @relation(fields: [customerId], references: [id])
+  quotation   Quotation       @relation(fields: [quotationId], references: [id])
+  payments    Payment[]
+  tasks       OperationTask[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@unique([tenantId, number])
+  @@index([tenantId, status, branchId])
+}
+
+model Payment {
+  id              String        @id @default(uuid()) @db.Uuid
+  tenantId        String        @db.Uuid
+  bookingId       String        @db.Uuid
+  amount          Decimal       @db.Decimal(18, 2)
+  mode            String
+  status          PaymentStatus @default(CREATED)
+  reference       String?
+  rejectionReason String?
+  verifiedById    String?
+  idempotencyKey  String        @unique
+  booking         Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  createdAt       DateTime      @default(now())
+  verifiedAt      DateTime?
+
+  @@index([tenantId, bookingId, status])
+}
+
+model OperationTask {
+  id          String     @id @default(uuid()) @db.Uuid
+  tenantId    String     @db.Uuid
+  bookingId   String?    @db.Uuid
+  title       String
+  description String?
+  department  String
+  ownerId     String?    @db.Uuid
+  priority    String     @default("NORMAL")
+  dueAt       DateTime?
+  status      TaskStatus @default(OPEN)
+  autoCreated Boolean    @default(false)
+  booking     Booking?   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([tenantId, status, dueAt])
+}
+
+model AuditLog {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String?  @db.Uuid
+  userId         String?  @db.Uuid
+  action         String
+  entity         String
+  entityId       String?
+  previousValues Json?
+  newValues      Json?
+  reason         String?
+  ip             String?
+  userAgent      String?
+  correlationId  String?
+  timestamp      DateTime @default(now())
+  tenant         Tenant?  @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, entity, entityId])
+}
+
+model IdempotencyRecord {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @db.Uuid
+  key        String
+  operation  String
+  response   Json
+  statusCode Int
+  createdAt  DateTime @default(now())
+  expiresAt  DateTime
+
+  @@unique([tenantId, key, operation])
+}

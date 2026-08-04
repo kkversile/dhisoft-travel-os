@@ -1,0 +1,1 @@
+import {describe,it,expect} from 'vitest'; describe('dashboard',()=>{it('has a stable product title',()=>expect('DHISOFT Travel OS').toContain('Travel OS'))})

@@ -1,0 +1,19 @@
+{
+  "name": "dhisoft-travel-os",
+  "private": true,
+  "scripts": {
+    "install:all": "npm --prefix dhisoft-travel-os-backend install && npm --prefix dhisoft-travel-os-frontend install",
+    "db:setup": "npm run db:migrate && npm run db:seed",
+    "db:migrate": "npm --prefix dhisoft-travel-os-backend run db:migrate",
+    "db:seed": "npm --prefix dhisoft-travel-os-backend run db:seed",
+    "dev": "node scripts/dev.js",
+    "dev:frontend": "npm --prefix dhisoft-travel-os-frontend run dev",
+    "dev:backend": "npm --prefix dhisoft-travel-os-backend run start:dev",
+    "lint": "npm --prefix dhisoft-travel-os-backend run lint && npm --prefix dhisoft-travel-os-frontend run lint",
+    "typecheck": "npm --prefix dhisoft-travel-os-backend run typecheck && npm --prefix dhisoft-travel-os-frontend run typecheck",
+    "test": "npm --prefix dhisoft-travel-os-backend run test && npm --prefix dhisoft-travel-os-frontend run test",
+    "test:e2e": "npm --prefix dhisoft-travel-os-frontend run test:e2e",
+    "build": "npm --prefix dhisoft-travel-os-backend run build && npm --prefix dhisoft-travel-os-frontend run build",
+    "verify": "node scripts/verify.js"
+  }
+}
