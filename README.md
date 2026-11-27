@@ -6,6 +6,8 @@ A secure travel-operations SaaS foundation built with **Next.js, NestJS, Prisma 
 
 The project focuses on the workflow and security backbone needed to turn a travel enquiry into an operationally manageable booking.
 
+Explore [DHISOFT’s travel software development services](https://dhisoft.in/industries/travel-hospitality) for more on building systems for travel agencies and tour operators.
+
 ## Product scope
 
 Core implemented areas include:
